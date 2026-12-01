@@ -19,7 +19,9 @@ struct AutonomyScreen: View {
                         CardList(items: data.rules) { rule in
                             CardRow(title: rule.label,
                                     detail: [rule.since.map { "\(Format.relative($0))부터" }, rule.uses.map { "\($0)번 했어요" }].compactMap { $0 }.joined(separator: " · ")) {
-                                Button("그만") { stopping = rule }.buttonStyle(.action(.danger, fullWidth: false, small: true))
+                                if model.capabilities.hasAction("autonomy", "revoke") {
+                                    Button("그만") { stopping = rule }.buttonStyle(.action(.danger, fullWidth: false, small: true))
+                                }
                             }
                         }
                     }
@@ -79,24 +81,33 @@ struct ModelTiersScreen: View {
                     }
                 }
                 Panel {
+                    let canSetPurpose = model.capabilities.hasAction("modeltiers", "purpose")
                     VStack(alignment: .leading, spacing: 4) {
                         CardHeader(title: "용도별 등급")
                         CardList(items: data.purposes) { purpose in
+                            let tierLabel = data.tiers.first { $0.id == purpose.tier }?.label ?? purpose.tier
                             CardRow(title: purpose.label, detail: purpose.calls7d.map { "최근 7일 \($0)번" }) {
-                                Menu {
-                                    ForEach(data.tiers) { tier in
-                                        Button { Task { await setPurpose(purpose, tier.id) } } label: {
-                                            if tier.id == purpose.tier { Label(tier.label, systemImage: "checkmark") } else { Text(tier.label) }
+                                if canSetPurpose {
+                                    Menu {
+                                        ForEach(data.tiers) { tier in
+                                            Button { Task { await setPurpose(purpose, tier.id) } } label: {
+                                                if tier.id == purpose.tier { Label(tier.label, systemImage: "checkmark") } else { Text(tier.label) }
+                                            }
                                         }
+                                    } label: {
+                                        Text(tierLabel)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(ActionKind.secondary.foreground)
+                                            .padding(.horizontal, 12).padding(.vertical, 7)
+                                            .background(ActionKind.secondary.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     }
-                                } label: {
-                                    Text(data.tiers.first { $0.id == purpose.tier }?.label ?? purpose.tier)
+                                    .accessibilityLabel("\(purpose.label) 등급 바꾸기")
+                                } else {
+                                    Text(tierLabel)
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(ActionKind.secondary.foreground)
-                                        .padding(.horizontal, 12).padding(.vertical, 7)
-                                        .background(ActionKind.secondary.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 10).padding(.vertical, 6)
                                 }
-                                .accessibilityLabel("\(purpose.label) 등급 바꾸기")
                             }
                         }
                     }
@@ -131,8 +142,10 @@ struct ModelTiersScreen: View {
         }
         .navigationTitle("AI 등급과 용도")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(reordering ? "완료" : "순서 바꾸기") { withAnimation { reordering.toggle() } }
+            if model.capabilities.hasAction("modeltiers", "rank") {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(reordering ? "완료" : "순서 바꾸기") { withAnimation { reordering.toggle() } }
+                }
             }
         }
         .task { await load() }

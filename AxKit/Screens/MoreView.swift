@@ -357,7 +357,7 @@ struct ProvidersScreen: View {
                 Panel {
                     CardList(items: data.providers) { p in
                         CardRow(title: p.label, detail: [p.detail ?? (p.connected ? "연결됨" : "연결 안 됨"), p.kind == "subscription" ? "로그인은 맥에서 해요" : nil].compactMap { $0 }.joined(separator: " · ")) {
-                            if p.kind == "api_key" {
+                            if p.kind == "api_key" && model.capabilities.has("ai-connect") {
                                 if p.connected {
                                     Button("끊기") { disconnecting = p }.buttonStyle(.action(.danger, fullWidth: false, small: true))
                                 } else {

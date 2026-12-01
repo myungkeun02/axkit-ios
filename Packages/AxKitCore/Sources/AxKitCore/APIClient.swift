@@ -3,6 +3,8 @@ import Foundation
 public enum APIError: Error, Equatable, Sendable {
     /// The Mac no longer knows this phone (401 JSON from the Mac itself).
     case unauthorized
+    /// Repeated authentication failures locked this device token temporarily (423 Locked).
+    case locked
     /// A card someone already answered (410 gone).
     case gone
     case rateLimited
@@ -20,6 +22,7 @@ public enum APIError: Error, Equatable, Sendable {
     public var friendlyMessage: String {
         switch self {
         case .unauthorized: "맥과의 연결이 끊겼어요. 설정에서 다시 연결해 주세요."
+        case .locked: "인증 오류가 이어져 잠시 잠겼어요. 15분 뒤에 다시 시도하거나 설정에서 다시 연결해 주세요."
         case .gone: "이미 처리된 카드예요."
         case .rateLimited: "잠깐 너무 많이 보냈어요. 조금 뒤에 다시 해 주세요."
         case .wrongCode(let left): left.map { "번호가 맞지 않아요. \($0)번 더 해 볼 수 있어요." } ?? "번호가 맞지 않아요."
@@ -192,6 +195,7 @@ public final class APIClient: @unchecked Sendable {
         if status == 400, let message = errorBody?.message, !message.isEmpty { throw APIError.refused(String(message.prefix(200))) }
         switch status {
         case 401: throw APIError.unauthorized
+        case 423: throw APIError.locked
         case 404: throw APIError.notFound
         case 410: throw APIError.gone
         case 429: throw APIError.rateLimited
@@ -266,7 +270,10 @@ public final class APIClient: @unchecked Sendable {
     public func share(_ bytes: Data, name: String, contentType: String, channel: String? = nil) async throws -> SendResult {
         var request = request("share", method: "POST")
         request.setValue(contentType, forHTTPHeaderField: "Content-Type")
-        if let channel, !channel.isEmpty { request.setValue(channel, forHTTPHeaderField: "x-channel") }
+        if let channel, !channel.isEmpty {
+            let encoded = channel.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? channel
+            request.setValue(encoded, forHTTPHeaderField: "x-channel")
+        }
         request.setValue(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "shared", forHTTPHeaderField: "X-File-Name")
         request.httpBody = bytes
         let data = try await send(request)
@@ -304,6 +311,7 @@ public final class APIClient: @unchecked Sendable {
         if (200..<300).contains(status) { return DictationAnswer.decode(data) }
         guard Self.isOwnJSON(http) else { throw APIError.server(status: status, error: nil) }
         if status == 401 { throw APIError.unauthorized }
+        if status == 423 { throw APIError.locked }
         if let message = DictationAnswer.decode(data).message { throw APIError.refused(message) }
         if status == 404 { throw APIError.notFound }
         throw APIError.server(status: status, error: nil)

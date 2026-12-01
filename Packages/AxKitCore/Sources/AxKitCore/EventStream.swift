@@ -105,6 +105,11 @@ public final class EventStreamClient: @unchecked Sendable {
                         await onState(.unauthorized)
                         return
                     }
+                    if status == 423, APIClient.isOwnJSON(http) {
+                        await onState(.waiting(retryIn: 60))
+                        try? await Task.sleep(nanoseconds: 60_000_000_000)
+                        continue
+                    }
                     guard status == 200 else { throw APIError.server(status: status, error: nil) }
                     // Connected: the next drop starts again from 2 s, even on a quiet line that delivered nothing.
                     backoff.reset()

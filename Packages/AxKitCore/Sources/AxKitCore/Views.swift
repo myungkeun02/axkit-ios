@@ -529,6 +529,10 @@ public struct ChannelsView: Decodable, Sendable {
         public var writable: Bool?
         public var lastSeq: Int?
         public var count: Int?
+        /// §21.4 (ax-hq): last read seq synced across devices, server unread count, and latest preview.
+        public var readSeq: Int?
+        public var unread: Int?
+        public var preview: String?
         /// §21.2: who speaks for the room.
         public var lead: Author?
     }

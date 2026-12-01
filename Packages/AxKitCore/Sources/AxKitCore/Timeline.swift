@@ -207,6 +207,26 @@ public struct Timeline: Sendable {
         readUpTo[room] = items(in: room).last?.seq ?? readUpTo[room] ?? 0
     }
 
+    /// Applies cross-device `readSeq` cursors returned by `GET views/channels` without ever moving backwards.
+    public mutating func syncChannelReads(_ channels: [ChannelsView.Channel]) {
+        for ch in channels {
+            guard let seq = ch.readSeq, seq > 0 else { continue }
+            readUpTo[ch.id] = max(readUpTo[ch.id] ?? 0, seq)
+        }
+    }
+
+    /// Unread badge count combining local timeline items and server-side `readSeq`/`unread` when history rolled past the window.
+    public func effectiveUnreadCount(for channel: ChannelsView.Channel) -> Int {
+        let local = unreadCount(in: channel.id)
+        let cursor = max(readUpTo[channel.id] ?? 0, channel.readSeq ?? 0)
+        if let last = channel.lastSeq, last <= cursor { return 0 }
+        if local > 0 { return local }
+        if let serverUnread = channel.unread, serverUnread > 0, (channel.lastSeq ?? 0) > cursor {
+            return serverUnread
+        }
+        return 0
+    }
+
     public func unreadCount(in room: String) -> Int {
         let after = readUpTo[room] ?? 0
         // Items are in seq order: walk back from the newest and stop at what was read.

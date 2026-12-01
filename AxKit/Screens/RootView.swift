@@ -78,7 +78,7 @@ struct ConnectionBanner: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
     var body: some View {
-        if model.connection != .live && (model.showsConnectionTrouble || model.connection == .unauthorized) {
+        if model.connection != .live && (model.showsConnectionTrouble || model.connection == .unauthorized || model.connection == .locked) {
             Button { showSettings = true } label: {
                 HStack {
                     Circle().fill(model.connection.color).frame(width: 8, height: 8)

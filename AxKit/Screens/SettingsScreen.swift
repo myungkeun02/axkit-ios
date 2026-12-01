@@ -27,6 +27,9 @@ struct SettingsScreen: View {
                     if case .offline(let why) = model.connection {
                         Text(why + " 집 밖이라면 아이폰의 Tailscale이 켜져 있는지 확인해 주세요.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    if model.connection == .locked {
+                        Text("인증 오류가 이어져 15분 동안 잠시 잠겼어요. 잠시 뒤 자동으로 풀리거나, 아래 '다른 맥에 연결'로 QR을 다시 찍어 주세요.").font(.footnote).foregroundStyle(.orange)
+                    }
                     if model.connection == .unauthorized {
                         Text("맥이 이 아이폰을 더 이상 알지 못해요. 아래 '다른 맥에 연결'로 QR을 다시 찍어 주세요.").font(.footnote).foregroundStyle(.red)
                     }
